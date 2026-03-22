@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Galo Colômbia 🐓</title>
+    <style>
+        :root { --primary: #1a1a2e; --secondary: #16213e; --accent: #4ecca3; --danger: #e94560; --warning: #f39c12; --text: #eeeeee; --blue: #3498db; --whatsapp: #25D366; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--primary); color: var(--text); margin: 0; padding: 20px; }
+        
+        #loginScreen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--primary); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 9999; }
+        .login-box { background: var(--secondary); padding: 40px; border-radius: 15px; text-align: center; border: 2px solid var(--accent); }
+        .pin-input { font-size: 2em; width: 160px; text-align: center; letter-spacing: 8px; margin-bottom: 20px; background: #0f3460; color: white; border: 1px solid var(--blue); border-radius: 8px; padding: 10px; }
+
+        .container { max-width: 1200px; margin: auto; display: none; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; border-bottom: 2px solid var(--secondary); padding-bottom: 10px; }
+        .logo-area { font-size: 1.8em; font-weight: bold; color: var(--accent); }
+        
+        .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 15px; margin-bottom: 25px; }
+        .card { background: var(--secondary); padding: 20px; border-radius: 10px; border-left: 5px solid var(--accent); }
+        .card h3 { margin: 0; font-size: 0.85em; opacity: 0.7; }
+        .card p { margin: 10px 0 0; font-size: 1.4em; font-weight: bold; }
+
+        .panel { background: var(--secondary); padding: 20px; border-radius: 10px; margin-bottom: 20px; }
+        .grid-inputs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+        input { background: #0f3460; border: 1px solid #1a1a2e; color: white; padding: 12px; border-radius: 5px; outline: none; }
+        
+        button { cursor: pointer; border: none; border-radius: 5px; font-weight: bold; padding: 10px; transition: 0.3s; }
+        .btn-add { background: var(--accent); color: var(--primary); width: 100%; margin-top: 15px; font-size: 1.1em; }
+        .btn-settings { background: none; font-size: 1.5em; color: var(--text); }
+        .btn-zap { background: var(--whatsapp); color: white; }
+
+        .table-container { overflow-x: auto; background: var(--secondary); border-radius: 10px; }
+        table { width: 100%; border-collapse: collapse; min-width: 900px; }
+        th, td { padding: 15px; text-align: left; border-bottom: 1px solid #1a1a2e; }
+        
+        /* Estilos de Alerta no Nome */
+        .nome-vencido { color: var(--danger) !important; font-weight: bold; }
+        .nome-proximo { color: var(--warning) !important; font-weight: bold; }
+        .pago-row { opacity: 0.4; filter: grayscale(0.5); }
+    </style>
+</head>
+<body>
+
+<div id="loginScreen">
+    <div class="login-box">
+        <div style="font-size: 4em; margin-bottom: 10px;">🐓</div>
+        <h2 style="color: var(--accent);">Galo Colômbia</h2>
+        <p>Senha de Acesso:</p>
+        <input type="password" id="passInput" class="pin-input" maxlength="4" placeholder="****">
+        <br>
+        <button class="btn-add" onclick="verificarLogin()">ENTRAR</button>
+    </div>
+</div>
+
+<div class="container" id="mainContent">
+    <header>
+        <div class="logo-area">🐓 Galo Colômbia</div>
+        <div>
+            <input type="text" id="busca" placeholder="🔍 Buscar cliente..." onkeyup="atualizarInterface()">
+            <button class="btn-settings" onclick="abrirConfiguracoes()">⚙️</button>
+        </div>
+    </header>
+
+    <div class="stats">
+        <div class="card" style="border-left-color: var(--blue);"><h3>Capital na Rua</h3><p id="totalCapital">R$ 0,00</p></div>
+        <div class="card"><h3>Lucro Realizado</h3><p id="lucroRealizado">R$ 0,00</p></div>
+        <div class="card" style="border-left-color: var(--danger);"><h3>Total a Receber</h3><p id="totalReceber">R$ 0,00</p></div>
+    </div>
+
+    <div class="panel">
+        <h3>➕ Registrar Empréstimo</h3>
+        <div class="grid-inputs">
+            <input type="text" id="cliente" placeholder="Nome do Cliente">
+            <input type="text" id="telefone" placeholder="WhatsApp">
+            <input type="number" id="valor" placeholder="Valor R$">
+            <input type="number" id="taxa" placeholder="Juros %">
+            <input type="date" id="dataVencimento">
+        </div>
+        <button class="btn-add" onclick="salvar()">CADASTRAR</button>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr>
+                    <th>Cliente</th>
+                    <th>Vencimento</th>
+                    <th>Total Bruto</th>
+                    <th>Ações</th>
+                </tr>
+            </thead>
+            <tbody id="corpoTabela"></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    const PIN_MESTRE = "1515";
+    let senhaAcesso = localStorage.getItem('app_senha') || "4455";
+    let db = JSON.parse(localStorage.getItem('sys_agiota_v7')) || [];
+
+    function verificarLogin() {
+        if(document.getElementById('passInput').value === senhaAcesso) {
+            document.getElementById('loginScreen').style.display = 'none';
+            document.getElementById('mainContent').style.display = 'block';
+            atualizarInterface();
+        } else { alert("Senha Incorreta!"); }
+    }
+
+    function abrirConfiguracoes() {
+        if(prompt("Digite o PIN MESTRE (1515):") === PIN_MESTRE) {
+            let n = prompt("Nova senha (4 dígitos):");
+            if(n && n.length >= 4) { senhaAcesso = n; localStorage.setItem('app_senha', n); alert("Alterado!"); }
+        }
+    }
+
+    function salvar() {
+        const item = {
+            id: Date.now(),
+            cliente: document.getElementById('cliente').value,
+            telefone: document.getElementById('telefone').value.replace(/\D/g, ''),
+            valor: parseFloat(document.getElementById('valor').value),
+            taxa: parseFloat(document.getElementById('taxa').value),
+            data: document.getElementById('dataVencimento').value,
+            status: 'pendente'
+        };
+        if(!item.cliente || isNaN(item.valor)) return alert("Preencha tudo!");
+        db.push(item);
+        atualizarInterface();
+        limparCampos();
+    }
+
+    function toggleStatus(id) {
+        db = db.map(i => i.id === id ? {...i, status: i.status === 'pendente' ? 'pago' : 'pendente'} : i);
+        atualizarInterface();
+    }
+
+    function excluir(id) { if(confirm("Excluir?")) { db = db.filter(i => i.id !== id); atualizarInterface(); } }
+
+    function atualizarInterface() {
+        localStorage.setItem('sys_agiota_v7', JSON.stringify(db));
+        const corpo = document.getElementById('corpoTabela');
+        const busca = document.getElementById('busca').value.toLowerCase();
+        corpo.innerHTML = '';
+
+        let capAberto = 0, lucroRealizado = 0, totalReceber = 0;
+        
+        // Datas para comparação
+        const hoje = new Date();
+        hoje.setHours(0,0,0,0);
+        const daquiDoisDias = new Date(hoje);
+        daquiDoisDias.setDate(hoje.getDate() + 2);
+
+        db.sort((a,b) => new Date(a.data) - new Date(b.data)).forEach(item => {
+            const total = item.valor + (item.valor * (item.taxa / 100));
+            if(item.status === 'pendente') { capAberto += item.valor; totalReceber += total; }
+            else { lucroRealizado += (item.valor * (item.taxa / 100)); }
+
+            if(item.cliente.toLowerCase().includes(busca)) {
+                const dataVenc = new Date(item.data + "T00:00:00");
+                let classeNome = "";
+                let icone = "";
+
+                if(item.status === 'pendente') {
+                    if(dataVenc < hoje) {
+                        classeNome = "nome-vencido"; // Vermelho se passou da data
+                        icone = "⚠️ ";
+                    } else if(dataVenc <= daquiDoisDias) {
+                        classeNome = "nome-proximo"; // Laranja se falta 0, 1 ou 2 dias
+                        icone = "⏳ ";
+                    }
+                }
+
+                corpo.innerHTML += `
+                    <tr class="${item.status === 'pago' ? 'pago-row' : ''}">
+                        <td class="${classeNome}">${icone}${item.cliente}</td>
+                        <td>${item.data.split('-').reverse().join('/')}</td>
+                        <td style="color: var(--accent)">R$ ${total.toFixed(2)}</td>
+                        <td>
+                            <button class="btn-zap" onclick="window.open('https://wa.me/55${item.telefone}')">📲</button>
+                            <button style="background:var(--blue); color:white" onclick="toggleStatus(${item.id})">✔</button>
+                            <button style="background:var(--danger); color:white" onclick="excluir(${item.id})">🗑</button>
+                        </td>
+                    </tr>
+                `;
+            }
+        });
+        document.getElementById('totalCapital').innerText = `R$ ${capAberto.toFixed(2)}`;
+        document.getElementById('lucroRealizado').innerText = `R$ ${lucroRealizado.toFixed(2)}`;
+        document.getElementById('totalReceber').innerText = `R$ ${totalReceber.toFixed(2)}`;
+    }
+
+    function limparCampos() { document.querySelectorAll('input:not(#passInput)').forEach(i => i.value = ''); }
+</script>
+</body>
+</html>
